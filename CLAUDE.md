@@ -46,13 +46,13 @@ The solution contains four packages and one test-only project:
 | Type | Role |
 |---|---|
 | `ChainFactAttribute` / `ChainTheoryAttribute` | Drop-in replacements for `[Fact]`/`[Theory]`. Add `Link` (execution order), `Flow` (grouping label), `Name` (display name), and `Pad` (zero-pad width for the link number). Display name format: `#<Link> \| <Flow> \| <Name>`. Set `Pad = 2` when you have 10+ steps — without it `#10` sorts before `#2` alphabetically in some test explorers. Subclass these attributes to set shared defaults once. Note: C# does not allow a type nested inside a generic class to be used as an attribute (CS0416), so for CRTP template classes define the attribute outside the generic class. |
-| `TestChainOrderer` | `ITestCaseOrderer` that sorts tests by their `Link` value. Must be declared via `[TestCaseOrderer("Xchain.TestChainOrderer", "Xchain")]` on each test class. |
+| `TestChainOrderer` | `ITestCaseOrderer` that sorts tests by their `Link` value, then method name, then (for `ChainTheory` rows) the row's position in its data attributes. xUnit does not pass rows in data order, so the position is recovered by matching the row's arguments against the re-enumerated data. Must be declared via `[TestCaseOrderer("Xchain.TestChainOrderer", "Xchain")]` on each test class. |
 | `TestChainOutput` | `ConcurrentDictionary<string, object>` — shared state passed into every `Link*` lambda. |
 | `TestChainErrors` | Stack of `TestChainException` — accumulated failure history for the current fixture scope. |
 | `TestChainContextFixture` | Per-class fixture (`IClassFixture<T>`). Holds `Output` and `Errors`. |
 | `CollectionChainContextFixture` | Cross-collection fixture. Both `Output` and `Errors` are **static** fields shared across all collections — unrelated collections that share this fixture will cross-contaminate error state; use separate fixture types to isolate them. |
 | `WorkflowChain` | Abstract base class (file: `CollectionChain.cs`). Subclass and override `Configure(IWorkflowBuilder)` for the source generator to read. |
-| `IWorkflowBuilder` | Fluent API (file: `IChainBuilder.cs`) for declaring topology: `Start<T>()`, `Then<T>(timeout?)`, `End<T>(timeout?)`, `After<T1>()`, `After<T1,T2>()`. None of these run at runtime — they exist only for the generator to parse. `Then` and `End` accept an optional `TimeSpan?` timeout (default: infinite). |
+| `IWorkflowBuilder` | Fluent API (file: `IChainBuilder.cs`) for declaring topology: `Start<T>()`, `Then<T>(timeout?)`, `End<T>(timeout?)`, `After<T1>()`, `After<T1,T2>()`, `WithWorkflowFixture<T>()`. None of these run at runtime — they exist only for the generator to parse. `Then` and `End` accept an optional `TimeSpan?` timeout (default: infinite). `WithWorkflowFixture<T>()` adds `ICollectionFixture<T>` to every step's generated `[CollectionDefinition]` and `ICollectionFixture<WorkflowTeardownFixture<T>>` to the last step; use this to keep a per-workflow DI provider alive across all steps (required for long-lived services like MassTransit buses). |
 | `CollectionChainSignalFixture<T>` | Registers collection T with the internal awaiter on construction; unregisters (signals done) on disposal. |
 | `CollectionChainAwaitFixture<T>` | Blocks fixture construction until T's collection signals completion (infinite wait by default). Subclass with a parameterless ctor calling `base(TimeSpan)` to impose a limit. |
 | `CollectionChainAwait<T>` | Use this directly in `ICollectionFixture<>` declarations (single constructor). Do not subclass — use `CollectionChainAwaitFixture<T>` for that. |
@@ -60,6 +60,9 @@ The solution contains four packages and one test-only project:
 | `CollectionChainStartDefinition<T>` | Abstract `[CollectionDefinition]` base for the first collection in a chain. Inherits Signal + Context fixtures. |
 | `CollectionChainNextDefinition<TAwait, T>` | Abstract `[CollectionDefinition]` base for middle collections. Inherits NextFixture + Context fixtures. |
 | `CollectionChainEndDefinition<TAwait>` | Abstract `[CollectionDefinition]` base for the last collection in a chain. Inherits Await + Context fixtures. Note: `End<T>()` in the generator API also signals itself, so downstream cross-flow collections can await this flow's completion. |
+
+
+Generator note: the emitted `[CollectionDefinition]` classes (`{StepName}Definition`) are `partial`, so users can declare additional `ICollectionFixture<>` interfaces alongside the generated file.
 
 ### Extension methods (the actual API)
 
