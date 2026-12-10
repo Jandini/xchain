@@ -46,7 +46,7 @@ The solution contains four packages and one test-only project:
 | Type | Role |
 |---|---|
 | `ChainFactAttribute` / `ChainTheoryAttribute` | Drop-in replacements for `[Fact]`/`[Theory]`. Add `Link` (execution order), `Flow` (grouping label), `Name` (display name), and `Pad` (zero-pad width for the link number). Display name format: `#<Link> \| <Flow> \| <Name>`. Set `Pad = 2` when you have 10+ steps — without it `#10` sorts before `#2` alphabetically in some test explorers. Subclass these attributes to set shared defaults once. Note: C# does not allow a type nested inside a generic class to be used as an attribute (CS0416), so for CRTP template classes define the attribute outside the generic class. |
-| `TestChainOrderer` | `ITestCaseOrderer` that sorts tests by their `Link` value. Must be declared via `[TestCaseOrderer("Xchain.TestChainOrderer", "Xchain")]` on each test class. |
+| `TestChainOrderer` | `ITestCaseOrderer` that sorts tests by their `Link` value, then method name, then (for `ChainTheory` rows) the row's position in its data attributes. xUnit does not pass rows in data order, so the position is recovered by matching the row's arguments against the re-enumerated data. Must be declared via `[TestCaseOrderer("Xchain.TestChainOrderer", "Xchain")]` on each test class. |
 | `TestChainOutput` | `ConcurrentDictionary<string, object>` — shared state passed into every `Link*` lambda. |
 | `TestChainErrors` | Stack of `TestChainException` — accumulated failure history for the current fixture scope. |
 | `TestChainContextFixture` | Per-class fixture (`IClassFixture<T>`). Holds `Output` and `Errors`. |

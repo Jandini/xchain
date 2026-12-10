@@ -171,6 +171,31 @@ The same technique works for `ChainTheoryAttribute`.
 
 ---
 
+## Theory Rows
+
+A `[ChainTheory]` runs one step per data row. Rows share the step's `Link` and run one after another, in the order the data source yields them (`InlineData` attributes top to bottom, then `MemberData`/`ClassData` in enumeration order):
+
+```csharp
+public static TheoryData<string> Datasets => new() { "0072", "0027", "0047" };
+
+[ChainTheory(Link = 3, Name = "Ingest dataset")]
+[MemberData(nameof(Datasets))]
+public async Task Ingest(string dataset) =>
+    await chain.LinkWithCollectionAsync(chain.Output.ProjectId<Step_02_Project>(), async (output, ct) =>
+    {
+        await IngestAsync(output.ProjectId<Step_02_Project>().Get(), dataset, ct);
+    });
+// → #3 | Ingest dataset(dataset: "0072"), then "0027", then "0047"
+```
+
+Choose the guard to match what a failed row should mean for the rows after it:
+- `LinkWithCollection*` or `Link*` - every row runs; a failed row does not skip the next one. Use this when rows are independent subjects.
+- `LinkUnless*<Exception>` - the first failed row skips the remaining rows, like any other chain step.
+
+Row order comes from matching each row's arguments back to the data source, so rows need serializable arguments (xUnit pre-enumerates them). Rows xUnit cannot pre-enumerate keep their relative order.
+
+---
+
 ## Typed Output Keys
 
 String keys (`output["Token"]`) work fine for small chains. As chains grow, typed keys prevent collisions, catch renames at compile time, and let multiple flows share a dictionary without stepping on each other.
